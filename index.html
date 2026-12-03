@@ -147,10 +147,11 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 @keyframes popIn{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:scale(1)}}
 @keyframes starPop{0%{opacity:.25;transform:scale(.6)}60%{opacity:1;transform:scale(1.5) rotate(15deg)}100%{opacity:1;transform:scale(1)}}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:200}
+#mus{position:fixed;bottom:12px;left:72px;z-index:210;font-size:24px;background:#fff;border:3px solid #e5dcd2;border-radius:50%;width:52px;height:52px;cursor:pointer;padding:0;opacity:.85}#mus.off{opacity:.4;text-decoration:line-through}
 #snd{position:fixed;bottom:12px;left:12px;opacity:.85;z-index:210;font-size:26px;background:#fff;border:3px solid #e5dcd2;border-radius:50%;width:52px;height:52px;cursor:pointer;padding:0}
-#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(0);z-index:205;background:#ffe14d;color:#1f2a44;font-size:clamp(28px,5vw,48px);padding:14px 34px;border-radius:999px;box-shadow:0 8px 0 #e9a514;pointer-events:none;white-space:nowrap}
-#toast.on{animation:toast 1.6s cubic-bezier(.3,1.6,.5,1) forwards}
-@keyframes toast{0%{transform:translate(-50%,-50%) scale(0)}20%{transform:translate(-50%,-50%) scale(1.1)}30%,80%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-80%) scale(.9);opacity:0}}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(0);z-index:205;background:#ffe14d;color:#1f2a44;font-size:clamp(36px,6.5vw,64px);padding:18px 44px;border:5px solid #fff;border-radius:999px;box-shadow:0 8px 0 #e9a514;pointer-events:none;white-space:nowrap}
+#toast.on{animation:toast 3.2s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes toast{0%{transform:translate(-50%,-50%) scale(0)}10%{transform:translate(-50%,-50%) scale(1.15)}16%{transform:translate(-50%,-50%) scale(1)}30%{transform:translate(-50%,-50%) scale(1.06)}44%{transform:translate(-50%,-50%) scale(1)}58%{transform:translate(-50%,-50%) scale(1.06)}88%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-70%) scale(.95);opacity:0}}
 #end .stars{font-size:clamp(28px,4.4vw,44px);line-height:1.4;max-width:900px}
 #end .btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 #end button{font-size:26px;border-radius:999px;padding:12px 30px;border:4px solid var(--navy);background:#fff}
@@ -179,7 +180,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<button id="snd" onclick="toggleSnd()" title="소리">🔊</button>
+<button id="snd" onclick="toggleSnd()" title="효과음">🔊</button>
+<button id="mus" onclick="toggleMus()" title="음악">🎵</button>
 <canvas id="confetti"></canvas>
 <div id="toast"></div>
 
@@ -265,17 +267,45 @@ function setMode(m){
 let cur = {act:0, i:0, slots:[], focus:0, tries:0, first:[]};
 
 const $ = id => document.getElementById(id);
-function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id)); window.scrollTo(0,0)}
+function show(id){ if(id==='play') bgmStart(); else bgmStop();
+ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id)); window.scrollTo(0,0)}
 function goHome(){show('home')}
 
 /* sound */
 let ac;
 let MUTE=false;
 function toggleSnd(){MUTE=!MUTE;$('snd').textContent=MUTE?'🔇':'🔊'}
+let MUSIC=true;
+function toggleMus(){MUSIC=!MUSIC;$('mus').classList.toggle('off',!MUSIC);if(MUSIC&&$('play').classList.contains('on'))bgmStart();else bgmStop()}
+const BGM={timer:null,step:0,next:0,gain:null};
+// C - G - Am - F, 8분음표 32칸
+const BM=[72,0,76,79,76,0,74,72, 71,0,74,79,74,0,72,71, 69,0,72,76,72,0,74,76, 77,0,76,74,72,0,74,0,
+          72,74,76,0,79,0,81,79, 79,0,77,76,74,0,71,0, 72,0,69,72,76,0,74,72, 74,0,72,71,72,0,0,0];
+const BB=[48,55,43,50,45,52,41,48];
+function mtof(m){return 440*Math.pow(2,(m-69)/12)}
+function bgmNote(f,t,d,type,v){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(BGM.gain);o.start(t);o.stop(t+d+.05)}
+function bgmTick(){const e=.24;while(BGM.next<ac.currentTime+.3){const k=BGM.step%64,t=BGM.next;
+    if(BM[k])bgmNote(mtof(BM[k]),t,e*1.6,'triangle',.5);
+    if(k%4===0)bgmNote(mtof(BB[Math.floor(k/4)%8]),t,e*3.6,'sine',.7);
+    if(k%2===1){const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.03,ac.sampleRate),dd=b.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=(Math.random()*2-1)*(1-i/dd.length);n.buffer=b;const g=ac.createGain();g.gain.value=.12;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=6000;n.connect(hp).connect(g).connect(BGM.gain);n.start(t)}
+    BGM.next+=e;BGM.step++}}
+function bgmStart(){if(!MUSIC||BGM.timer)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+  BGM.gain=ac.createGain();BGM.gain.gain.setValueAtTime(.0001,ac.currentTime);BGM.gain.gain.linearRampToValueAtTime(.09,ac.currentTime+1.2);BGM.gain.connect(ac.destination);
+  BGM.step=0;BGM.next=ac.currentTime+.1;bgmTick();BGM.timer=setInterval(bgmTick,100)}catch(e){}}
+function bgmStop(){if(!BGM.timer)return;clearInterval(BGM.timer);BGM.timer=null;const g=BGM.gain;try{g.gain.cancelScheduledValues(ac.currentTime);g.gain.setValueAtTime(g.gain.value,ac.currentTime);g.gain.linearRampToValueAtTime(.0001,ac.currentTime+.4);setTimeout(()=>g.disconnect(),600)}catch(e){}}
 function beep(ok){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const notes=ok?[660,880,1100]:[300,220];notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type=ok?'triangle':'square';g.gain.setValueAtTime(.12,ac.currentTime+i*.11);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.11+.18);o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.11);o.stop(ac.currentTime+i*.11+.2)})}catch(e){}}
 
+function genList(a){
+  const sub=MODE==='sub', A=sub?SA:GA, B=sub?SB:GB, C=sub?SC:GC, u=new Set();
+  if(a===0){const used=new Set(),pair=()=>{let x,y;do{x=rnd(1,9);y=rnd(1,9)}while(x===y||used.has(x*10+y));used.add(x*10+y);used.add(y*10+x);return [x*10+y,y*10+x]};
+    const p=[pair(),pair(),pair(),pair()];return [...p[0],rnd(1,9)*10,rnd(1,9),...p[1],...p[2],...p[3]].map(n=>({k:'blocks',n}))}
+  if(a===1){const f=['v','v','h','h'];return [...uniq(A,4,u),...uniq(B,4,u),...uniq(C,4,u)].map(([x,y],i)=>({k:f[i%4]+'solve',a:x,b:y}))}
+  if(a===2)return [...uniq(A,3,u),...uniq(B,2,u),...uniq(C,3,u)].map(([x,y])=>({k:'toV',a:x,b:y}));
+  return [...uniq(A,2,u),...uniq(B,1,u),...uniq(C,3,u)].map(([x,y])=>({k:'toH',a:x,b:y}));
+}
 function start(a){
   if(a>3){goHome();return}
+  ACTS[a].list = genList(a);
   cur = {act:a, i:0, slots:[], focus:0, tries:0, first:[]};
   $('ttl').textContent = (a+1)+'. '+ACTS[a].title;
   buildPad(); show('play'); renderQ();
@@ -421,7 +451,7 @@ function win(){
   busy=true; slotEls().forEach(e=>e.classList.add('good'));
   beep(true); cur.first[cur.i] = cur.tries===0;
   cur.streak = cur.tries===0 ? (cur.streak||0)+1 : 0;
-  if(cur.streak>=3 && cur.streak%2===1) setTimeout(()=>{toast(`🔥 ${cur.streak}번 연속 정답!`); sparkle(); confetti(60, 1600)},400);
+  if(cur.streak>=3 && cur.streak%2===1) setTimeout(()=>{toast(`🔥 ${cur.streak}번 연속 정답!`); sparkle(); confetti(90, 2600)},200);
   $('hint').className='hint ok'; $('hint').textContent = ['참 잘했어요!','최고예요!','맞았어요!','멋져요!'][Math.floor(Math.random()*4)];
   $('cel').classList.add('on');
   const q=ACTS[cur.act].list[cur.i], ar=$('ansR');
