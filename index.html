@@ -122,9 +122,35 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .mcell.gho .cubes i.hit{background:var(--red);outline-color:transparent}
 .mcell.gho .rod.hit{background:var(--blue)}.mcell.gho .rod.hit i{background:var(--blue)}
 @keyframes gone{to{opacity:0;transform:scale(.3)}}
+.tap{cursor:pointer}.mcell.ra .rod.tap{position:relative}
+@keyframes nope{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}.nope{animation:nope .25s 2}
+.cut{position:relative}.cubes i.cut{background:#f6b4ae!important}.rod.cut{background:#b9c9ef!important}.rod.cut i{background:#c9d6f5!important}
+.cut::after{content:'';position:absolute;left:50%;top:50%;width:150%;height:4px;background:#1f2a44;border-radius:2px;transform:translate(-50%,-50%) rotate(-45deg);z-index:2}
+.rod.cut::after{width:260%;height:4px;transform:translate(-50%,-50%) rotate(-60deg)}
+.cut.poof{animation:poof .6s forwards}
+@keyframes poof{30%{transform:scale(1.15)}100%{opacity:0;transform:scale(0)}}
+.mcell.subl{font-size:clamp(17px,2.2vw,22px);line-height:1.3;text-align:center;color:#1f2a44}
+.mcell.subl b{font-size:1.25em}.mcell.t.subl b{color:var(--blue)}.mcell.o.subl b{color:var(--red)}
 /* end */
 #end{justify-content:center;gap:24px;padding:30px;text-align:center}
 #end .big{font-size:clamp(40px,7vw,70px)}
+#end .trophy{font-size:clamp(70px,12vw,120px);line-height:1;animation:bounceIn .9s cubic-bezier(.3,1.6,.5,1) both,wiggle 1.6s 1s ease-in-out infinite}
+#end .big{animation:popIn .6s .3s both}
+#end .stars span{display:inline-block;opacity:.25;transform:scale(.6)}
+#end .stars span.on{animation:starPop .45s cubic-bezier(.3,1.8,.5,1) forwards}
+#end .stars span.off{opacity:.35;transform:scale(.85)}
+#endMsg{animation:popIn .5s both}
+#endPraise{font-size:clamp(26px,4vw,38px);color:#e9473b;min-height:1.3em}
+#endPraise.on{animation:popIn .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes bounceIn{0%{transform:scale(0) rotate(-30deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg) scale(1.05)}75%{transform:rotate(10deg) scale(1.05)}}
+@keyframes popIn{0%{opacity:0;transform:scale(.5)}100%{opacity:1;transform:scale(1)}}
+@keyframes starPop{0%{opacity:.25;transform:scale(.6)}60%{opacity:1;transform:scale(1.5) rotate(15deg)}100%{opacity:1;transform:scale(1)}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:200}
+#snd{position:fixed;bottom:12px;left:12px;opacity:.85;z-index:210;font-size:26px;background:#fff;border:3px solid #e5dcd2;border-radius:50%;width:52px;height:52px;cursor:pointer;padding:0}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,-50%) scale(0);z-index:205;background:#ffe14d;color:#1f2a44;font-size:clamp(28px,5vw,48px);padding:14px 34px;border-radius:999px;box-shadow:0 8px 0 #e9a514;pointer-events:none;white-space:nowrap}
+#toast.on{animation:toast 1.6s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes toast{0%{transform:translate(-50%,-50%) scale(0)}20%{transform:translate(-50%,-50%) scale(1.1)}30%,80%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-80%) scale(.9);opacity:0}}
 #end .stars{font-size:clamp(28px,4.4vw,44px);line-height:1.4;max-width:900px}
 #end .btns{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 #end button{font-size:26px;border-radius:999px;padding:12px 30px;border:4px solid var(--navy);background:#fff}
@@ -153,6 +179,9 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 </style>
 </head>
 <body>
+<button id="snd" onclick="toggleSnd()" title="소리">🔊</button>
+<canvas id="confetti"></canvas>
+<div id="toast"></div>
 
 <section id="home" class="screen on">
   <h1>숫자의 <span class="t">자</span><span class="o">리</span>를<br>잘 봐요!</h1>
@@ -181,9 +210,11 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 </section>
 
 <section id="end" class="screen">
-  <div class="big">🎉 다 했어요!</div>
+  <div class="trophy" id="trophy">🏆</div>
+  <div class="big" id="endTitle">다 했어요!</div>
   <div class="stars" id="stars"></div>
   <div id="endMsg" style="font-size:26px"></div>
+  <div id="endPraise"></div>
   <div class="btns">
     <button onclick="start(cur.act)">다시 하기</button>
     <button class="main" id="nextAct" onclick="start(cur.act+1)">다음 활동 ▶</button>
@@ -239,7 +270,9 @@ function goHome(){show('home')}
 
 /* sound */
 let ac;
-function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const notes=ok?[660,880,1100]:[300,220];notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type=ok?'triangle':'square';g.gain.setValueAtTime(.12,ac.currentTime+i*.11);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.11+.18);o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.11);o.stop(ac.currentTime+i*.11+.2)})}catch(e){}}
+let MUTE=false;
+function toggleSnd(){MUTE=!MUTE;$('snd').textContent=MUTE?'🔇':'🔊'}
+function beep(ok){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const notes=ok?[660,880,1100]:[300,220];notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type=ok?'triangle':'square';g.gain.setValueAtTime(.12,ac.currentTime+i*.11);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+i*.11+.18);o.connect(g).connect(ac.destination);o.start(ac.currentTime+i*.11);o.stop(ac.currentTime+i*.11+.2)})}catch(e){}}
 
 function start(a){
   if(a>3){goHome();return}
@@ -272,6 +305,18 @@ function mini(n){
 }
 function rc(n){const r=Math.floor(n/10);return Array.from({length:r},()=>'<div class="rod">'+'<i></i>'.repeat(10)+'</div>').join('')}
 function cc(n){const c=n%10;return c?`<div class="cubes">${'<i></i>'.repeat(c)}</div>`:''}
+function matA(q){ // 빼는 만큼 빗금
+  if(MODE!=='sub') return mat(q.a,'ra');
+  const tA=Math.floor(q.a/10),oA=q.a%10,tB=Math.floor(q.b/10),oB=q.b%10;
+  const rods=Array.from({length:tA},(_,k)=>`<div class="rod tap">`+'<i></i>'.repeat(10)+'</div>').join('');
+  const cubes=oA?`<div class="cubes">${Array.from({length:oA},(_,k)=>`<i class="tap"></i>`).join('')}</div>`:'';
+  return `<div class="mcell t ra" data-max="${tB}">${rods}</div><div class="mcell o ra" data-max="${oB}">${cubes}</div>`;
+}
+function matB(q){
+  if(MODE!=='sub') return mat(q.b,'rb');
+  const tB=Math.floor(q.b/10),oB=q.b%10;
+  return `<div class="mcell t rb subl">${tB?`<span>십 모형<br><b>${tB}개</b> 빼기</span>`:''}</div><div class="mcell o rb subl">${oB?`<span>낱개<br><b>${oB}개</b> 빼기</span>`:''}</div>`;
+}
 function mat(n,x=''){return `<div class="mcell t ${x}">${rc(n)}</div><div class="mcell o ${x}">${cc(n)}</div>`}
 function fly(src,tgt,delay,arrive){
   const r1=src.getBoundingClientRect(), r2=tgt.getBoundingClientRect(), cs=getComputedStyle(src);
@@ -298,20 +343,29 @@ function takeAway(q){
   R.innerHTML=rc(res); C.innerHTML=cc(res); R.classList.add('full'); C.classList.add('full');
   R.querySelectorAll('.rod').forEach(e=>e.style.visibility='hidden');
   C.querySelectorAll('.cubes i').forEach(e=>e.style.visibility='hidden');
-  const hit=t=>t.classList.add('hit');
+  document.querySelectorAll('#stage .mcell.ra').forEach(cell=>{const max=+cell.dataset.max;const ps=[...cell.querySelectorAll('.tap')];
+    let n=ps.filter(e=>e.classList.contains('cut')).length;for(let k=ps.length-1;k>=0&&n<max;k--)if(!ps[k].classList.contains('cut')){ps[k].classList.add('cut');n++}});
   let d=0;
-  const sc=[...document.querySelectorAll('#stage .mcell.o.ra .cubes i')], gc=[...document.querySelectorAll('#stage .mcell.o.rb .cubes i')];
-  const nC=gc.length, keepC=sc.slice(0,sc.length-nC), remC=sc.slice(sc.length-nC);
-  remC.forEach((e,k)=>fly(e,gc[k],d+k*80,hit)); if(nC) d+=nC*80+900;
+  const sc=[...document.querySelectorAll('#stage .mcell.o.ra .cubes i')];
+  const remC=sc.filter(e=>e.classList.contains('cut')), keepC=sc.filter(e=>!e.classList.contains('cut'));
+  remC.forEach((e,k)=>setTimeout(()=>e.classList.add('poof'),d+k*220)); if(remC.length) d+=remC.length*220+600;
   const tc=[...C.querySelectorAll('.cubes i')];
   keepC.forEach((e,k)=>fly(e,tc[k],d+k*70)); if(keepC.length) d+=keepC.length*70+800;
-  const sr=[...document.querySelectorAll('#stage .mcell.t.ra .rod')], gr=[...document.querySelectorAll('#stage .mcell.t.rb .rod')];
-  const nR=gr.length, keepR=sr.slice(0,sr.length-nR), remR=sr.slice(sr.length-nR);
-  remR.forEach((e,k)=>fly(e,gr[k],d+k*90,hit)); if(nR) d+=nR*90+900;
+  const sr=[...document.querySelectorAll('#stage .mcell.t.ra .rod')];
+  const remR=sr.filter(e=>e.classList.contains('cut')), keepR=sr.filter(e=>!e.classList.contains('cut'));
+  remR.forEach((e,k)=>setTimeout(()=>e.classList.add('poof'),d+k*260)); if(remR.length) d+=remR.length*260+600;
   const tr=[...R.querySelectorAll('.rod')];
   keepR.forEach((e,k)=>fly(e,tr[k],d+k*90)); if(keepR.length) d+=keepR.length*90+720;
   return d;
 }
+document.addEventListener('click',e=>{
+  const p=e.target.closest('#stage .mcell.ra .tap'); if(!p||MODE!=='sub') return;
+  const cell=p.closest('.mcell'), max=+cell.dataset.max, n=cell.querySelectorAll('.tap.cut').length;
+  if(p.classList.contains('cut')){p.classList.remove('cut');return}
+  if(n>=max){cell.classList.remove('nope');void cell.offsetWidth;cell.classList.add('nope');
+    const h=$('hint');h.className='hint';h.textContent=(cell.classList.contains('t')?'십 모형은 ':'낱개는 ')+max+'개만 빼요!';return}
+  p.classList.add('cut');
+});
 function renderQ(){
   const q = ACTS[cur.act].list[cur.i]; S = []; cur.tries = 0;
   dots(); $('hint').textContent=''; $('hint').className='hint';
@@ -323,14 +377,14 @@ function renderQ(){
     ask='세로셈을 풀어 보세요.<br>일의 자리끼리, 십의 자리끼리 '+OPS[MODE].v+'.';
     const s=calc(q);
     html = `<div class="vmat"><span></span><span></span><span></span><span></span><div class="tag ten">십 모형</div><div class="tag one">낱개</div>
-      <span></span>${num(T(q.a),'ten')}${num(O(q.a),'one')}<span></span>${mat(q.a,'ra')}
-      <span class="op">${OP()}</span>${num(T(q.b),'ten')}${num(O(q.b),'one')}<span></span>${mat(q.b,MODE==='sub'?'rb gho':'rb')}
+      <span></span>${num(T(q.a),'ten')}${num(O(q.a),'one')}<span></span>${matA(q)}
+      <span class="op">${OP()}</span>${num(T(q.b),'ten')}${num(O(q.b),'one')}<span></span>${matB(q)}
       <span></span><div class="bar" style="grid-column:2/4"></div><span></span><div class="bar" style="grid-column:5/7"></div>
       <span></span>${ansPair(s)}<span></span><div class="mcell t ans" id="ansR"></div><div class="mcell o ans" id="ansC"></div></div>`;
   } else if(q.k==='hsolve'){
     ask='가로셈을 풀어 보세요.';
     const s=calc(q);
-    html = `<div class="col"><div class="hblocks"><div class="hmat">${mat(q.a,'ra')}</div><span>${OP()}</span><div class="hmat">${mat(q.b,MODE==='sub'?'rb gho':'rb')}</div><span>=</span><div class="hmat"><div class="mcell t ans" id="ansR"></div><div class="mcell o ans" id="ansC"></div></div></div>
+    html = `<div class="col"><div class="hblocks"><div class="hmat">${matA(q)}</div><span>${OP()}</span><div class="hmat">${matB(q)}</div><span>=</span><div class="hmat"><div class="mcell t ans" id="ansR"></div><div class="mcell o ans" id="ansC"></div></div></div>
       <div class="row"><span>${q.a}</span><span>${OP()}</span><span>${q.b}</span><span>=</span><span style="display:flex;gap:8px">${ansPair(s)}</span></div></div>`;
   } else if(q.k==='toV'){
     ask='같은 색 층에 옮겨 쓰고<br>계산해 보세요.';
@@ -366,6 +420,8 @@ function enterDrag(){
 function win(){
   busy=true; slotEls().forEach(e=>e.classList.add('good'));
   beep(true); cur.first[cur.i] = cur.tries===0;
+  cur.streak = cur.tries===0 ? (cur.streak||0)+1 : 0;
+  if(cur.streak>=3 && cur.streak%2===1) setTimeout(()=>{toast(`🔥 ${cur.streak}번 연속 정답!`); sparkle(); confetti(60, 1600)},400);
   $('hint').className='hint ok'; $('hint').textContent = ['참 잘했어요!','최고예요!','맞았어요!','멋져요!'][Math.floor(Math.random()*4)];
   $('cel').classList.add('on');
   const q=ACTS[cur.act].list[cur.i], ar=$('ansR');
@@ -416,7 +472,7 @@ function endDrag(e){
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', endDrag);
-function beep2(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=740;o.type='triangle';g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.16)}catch(e){}}
+function beep2(){if(MUTE)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=740;o.type='triangle';g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.15);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.16)}catch(e){}}
 function slotEls(){const r=[];document.querySelectorAll('#stage .slot').forEach(e=>r[+e.dataset.i]=e);return r}
 function setFocus(i){if(i>=0 && S[i] && S[i].drag) return;
   if(i>=0 && S[i] && S[i].after!==undefined && S[S[i].after].val===''){ $('hint').className='hint'; $('hint').textContent='일의 자리부터 써요!'; i=S[i].after; } cur.focus=i; slotEls().forEach((e,k)=>e.classList.toggle('focus',k===i))}
@@ -469,12 +525,41 @@ function check(){
     setFocus(filledWrong[0]);
   }
 }
+function tone(f,t,dur,type='triangle',vol=.13){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.05)}
+function audio(){if(MUTE)return null;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function sparkle(){const a=audio();if(!a)return;const t=a.currentTime;[1047,1319,1568,2093].forEach((f,k)=>tone(f,t+k*.07,.25,'sine',.1))}
+function starNote(k){const a=audio();if(!a)return;const sc=[523,587,659,784,880,1047,1175,1319,1568,1760,2093,2349];tone(sc[k%sc.length],a.currentTime,.3,'triangle',.12)}
+function fanfare(){const a=audio();if(!a)return;const t=a.currentTime+.05,b=.16;
+  const mel=[[784,1],[784,1],[784,1],[784,3],[622,3],[698,3],[784,2],[698,1],[784,6],
+             [0,1],[1047,2],[988,2],[880,2],[784,2],[880,2],[1047,6]];
+  let x=0;mel.forEach(([f,d])=>{if(f)tone(f,t+x*b,d*b+.12,'square',.07),tone(f*2,t+x*b,d*b+.1,'triangle',.04);x+=d});
+  const bass=[[196,6],[156,6],[175,6],[196,6],[262,8],[196,8]];let y=0;bass.forEach(([f,d])=>{tone(f,t+y*b,d*b,'triangle',.12);y+=d});
+  [0,6,12,18,24,28,32,36].forEach(k=>{const n=a.createBufferSource(),buf=a.createBuffer(1,a.sampleRate*.08,a.sampleRate),dd=buf.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=(Math.random()*2-1)*(1-i/dd.length);n.buffer=buf;const g=a.createGain();g.gain.value=.08;n.connect(g).connect(a.destination);n.start(t+k*b)});
+}
+function toast(msg){const e=$('toast');e.textContent=msg;e.classList.remove('on');void e.offsetWidth;e.classList.add('on')}
+let cfRun=0;
+function confetti(n=160,life=4500){
+  const cv=$('confetti'),c=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+  const cols=['#ff5d8f','#ffd23f','#3ec1d3','#2457c5','#e9473b','#7bd389','#9575e0'];
+  const ps=Array.from({length:n},()=>({x:innerWidth*(.2+Math.random()*.6),y:innerHeight*.35,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,w:8+Math.random()*8,h:5+Math.random()*6,c:cols[Math.floor(Math.random()*cols.length)],round:Math.random()<.3}));
+  const id=++cfRun,t0=performance.now();
+  (function step(now){if(id!==cfRun)return;const el=now-t0;c.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(p=>{p.vy+=.35;p.vx*=.99;p.vy*=.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;c.save();c.globalAlpha=Math.max(0,1-el/life);c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.c;
+      if(p.round){c.beginPath();c.arc(0,0,p.w/2,0,7);c.fill()}else c.fillRect(-p.w/2,-p.h/2,p.w,p.h*Math.abs(Math.cos(p.r*2)));c.restore()});
+    if(el<life)requestAnimationFrame(step);else c.clearRect(0,0,cv.width,cv.height)})(t0);
+}
 function finish(){
   const L = ACTS[cur.act].list.length, n = cur.first.filter(Boolean).length;
-  $('stars').textContent = '⭐'.repeat(n) + '☆'.repeat(L-n);
+  $('stars').innerHTML = Array.from({length:L},()=>'<span>⭐</span>').join('');
   $('endMsg').textContent = `한 번에 맞힌 문제 ${n}개 / ${L}개`;
+  $('endPraise').textContent=''; $('endPraise').classList.remove('on');
   $('nextAct').style.display = cur.act<3 ? '' : 'none';
-  beep(true); show('end');
+  ['trophy','endTitle'].forEach(id=>{const e=$(id);e.style.animation='none';void e.offsetWidth;e.style.animation=''});
+  $('trophy').textContent = n===L?'🏆':n>=L*.7?'🥇':'🎖️';
+  show('end'); fanfare(); setTimeout(()=>confetti(),250);
+  const sp=[...$('stars').children];
+  sp.forEach((e,k)=>setTimeout(()=>{ if(k<n){e.classList.add('on');starNote(k)} else e.classList.add('off'); },1300+k*170));
+  setTimeout(()=>{const p=$('endPraise');p.textContent=n===L?'만점! 수학 왕이에요! 👑':n>=L*.7?'아주 잘했어요! 💪':'끝까지 해냈어요! 멋져요! 👏';p.classList.add('on');sparkle();if(n===L)confetti(220,5000)},1300+L*170+200);
 }
 document.addEventListener('keydown', e=>{
   if(!$('play').classList.contains('on')) return;
